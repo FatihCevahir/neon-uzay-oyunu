@@ -1,0 +1,1034 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Neon Uzay Koşucusu - Çevrimdışı Refleks Oyunu</title>
+    <style>
+        /* Temel Sıfırlama ve Yazı Tipi */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        body {
+            background-color: #060814;
+            color: #e2e8f0;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+            background-image: 
+                radial-gradient(circle at 20% 20%, rgba(14, 165, 233, 0.12) 0%, transparent 40%),
+                radial-gradient(circle at 80% 80%, rgba(236, 72, 153, 0.12) 0%, transparent 40%);
+        }
+
+        /* Ana Oyun Konteyneri */
+        .game-wrapper {
+            width: 100%;
+            max-width: 820px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+        }
+
+        /* Üst Bilgi ve Skor Paneli */
+        .hud-bar {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            border-radius: 16px;
+            padding: 12px 20px;
+            box-shadow: 0 0 20px rgba(14, 165, 233, 0.15);
+            backdrop-filter: blur(8px);
+        }
+
+        .game-title {
+            font-size: 1.2rem;
+            font-weight: 800;
+            letter-spacing: 1px;
+            background: linear-gradient(90deg, #38bdf8, #e879f9);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-transform: uppercase;
+        }
+
+        .stats-group {
+            display: flex;
+            gap: 18px;
+            align-items: center;
+        }
+
+        .stat-box {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+        }
+
+        .stat-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            color: #94a3b8;
+            letter-spacing: 0.5px;
+        }
+
+        .stat-value {
+            font-size: 1.25rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            color: #38bdf8;
+            text-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+        }
+
+        .stat-value.best {
+            color: #f472b6;
+            text-shadow: 0 0 10px rgba(244, 114, 182, 0.5);
+        }
+
+        .stat-value.level {
+            color: #34d399;
+            text-shadow: 0 0 10px rgba(52, 211, 153, 0.5);
+        }
+
+        /* Oyun Tuvali (Canvas) Alanı */
+        .canvas-container {
+            position: relative;
+            width: 100%;
+            height: 60vh;
+            min-height: 360px;
+            max-height: 520px;
+            border-radius: 20px;
+            overflow: hidden;
+            border: 2px solid rgba(56, 189, 248, 0.4);
+            box-shadow: 
+                0 0 30px rgba(14, 165, 233, 0.2),
+                inset 0 0 40px rgba(2, 6, 23, 0.9);
+            background: #03050c;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Oyun İçi Arayüz Katmanları (Başlangıç, Duraklatma, Oyun Bitti) */
+        .overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(3, 7, 18, 0.82);
+            backdrop-filter: blur(6px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 24px;
+            transition: opacity 0.25s ease;
+            z-index: 10;
+        }
+
+        .overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .overlay h2 {
+            font-size: 2rem;
+            font-weight: 800;
+            margin-bottom: 10px;
+            background: linear-gradient(90deg, #38bdf8, #f472b6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .overlay p {
+            color: #cbd5e1;
+            max-width: 440px;
+            line-height: 1.5;
+            margin-bottom: 20px;
+            font-size: 0.95rem;
+        }
+
+        .controls-hint {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 24px;
+        }
+
+        .badge {
+            background: rgba(30, 41, 59, 0.9);
+            border: 1px solid rgba(148, 163, 184, 0.3);
+            padding: 6px 12px;
+            border-radius: 10px;
+            font-size: 0.8rem;
+            color: #e2e8f0;
+        }
+
+        .badge span {
+            color: #38bdf8;
+            font-weight: 700;
+        }
+
+        /* Buton Tasarımları */
+        .btn-primary {
+            background: linear-gradient(135deg, #0284c7, #db2777);
+            color: white;
+            border: none;
+            padding: 14px 32px;
+            font-size: 1.05rem;
+            font-weight: 700;
+            border-radius: 14px;
+            cursor: pointer;
+            box-shadow: 0 6px 20px rgba(219, 39, 119, 0.4);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(56, 189, 248, 0.5);
+        }
+
+        .btn-primary:active {
+            transform: scale(0.96);
+        }
+
+        /* Alt Kontrol Çubuğu (Canvas Dışında Butonlar) */
+        .bottom-controls {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            margin: 0 auto;
+        }
+
+        .btn-control {
+            background: rgba(15, 23, 42, 0.9);
+            color: #e2e8f0;
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            padding: 10px 18px;
+            border-radius: 12px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.15s ease;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .btn-control:hover {
+            background: rgba(30, 41, 59, 0.95);
+            border-color: #38bdf8;
+            color: #38bdf8;
+        }
+
+        .btn-control:active {
+            transform: scale(0.95);
+        }
+
+        /* Mobil Dokunmatik Yön Butonları */
+        .mobile-touch-pad {
+            display: none;
+            width: 100%;
+            justify-content: space-between;
+            gap: 16px;
+            margin-top: 4px;
+        }
+
+        .touch-btn {
+            flex: 1;
+            height: 58px;
+            background: rgba(14, 165, 233, 0.15);
+            border: 2px solid rgba(56, 189, 248, 0.45);
+            border-radius: 16px;
+            color: #38bdf8;
+            font-size: 1.5rem;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(14, 165, 233, 0.15);
+        }
+
+        .touch-btn:active {
+            background: rgba(56, 189, 248, 0.35);
+            transform: scale(0.97);
+        }
+
+        /* Mobil Ekran Düzenlemeleri */
+        @media (max-width: 640px) {
+            .game-title {
+                font-size: 1rem;
+            }
+            .hud-bar {
+                padding: 10px 14px;
+            }
+            .stats-group {
+                gap: 12px;
+            }
+            .stat-value {
+                font-size: 1.05rem;
+            }
+            .canvas-container {
+                height: 52vh;
+                min-height: 300px;
+            }
+            .mobile-touch-pad {
+                display: flex;
+            }
+            .overlay h2 {
+                font-size: 1.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-wrapper">
+    <!-- Üst Bilgi ve Skor Tablosu -->
+    <div class="hud-bar">
+        <div class="game-title">NEON UZAY KOŞUCUSU</div>
+        <div class="stats-group">
+            <div class="stat-box">
+                <span class="stat-label">Seviye</span>
+                <span class="stat-value level" id="levelDisplay">1</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-label">Skor</span>
+                <span class="stat-value" id="scoreDisplay">0</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-label">En Yüksek</span>
+                <span class="stat-value best" id="highScoreDisplay">0</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Oyun Tuvali ve Durum Katmanları -->
+    <div class="canvas-container" id="canvasContainer">
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Başlangıç Ekranı -->
+        <div class="overlay" id="startOverlay">
+            <h2>NEON UZAY KOŞUCUSU</h2>
+            <p>Kırmızı lazer bariyerlerden ve meteorlardan kaçın, enerji kürelerini toplayarak ekstra puan kazanın! Hız giderek artacak.</p>
+            <div class="controls-hint">
+                <div class="badge"><span>← / →</span> veya <span>A / D</span>: Hareket</div>
+                <div class="badge"><span>Dokunmatik / Kaydırma</span>: Mobil Kontrol</div>
+                <div class="badge"><span>Boşluk / P</span>: Duraklat</div>
+            </div>
+            <button class="btn-primary" id="startBtn">OYUNA BAŞLA</button>
+        </div>
+
+        <!-- Duraklatma Ekranı -->
+        <div class="overlay hidden" id="pauseOverlay">
+            <h2>OYUN DURAKLATILDI</h2>
+            <p>Nefes al ve hazır olduğunda uzay yolculuğuna devam et.</p>
+            <button class="btn-primary" id="resumeBtn">DEVAM ET</button>
+        </div>
+
+        <!-- Oyun Bitti Ekranı -->
+        <div class="overlay hidden" id="gameOverOverlay">
+            <h2>GÖREV SONA ERDİ</h2>
+            <p id="finalStatsText">Skorun: 0 | En Yüksek Skor: 0</p>
+            <button class="btn-primary" id="restartOverlayBtn">TEKRAR OYNA</button>
+        </div>
+    </div>
+
+    <!-- Mobil Dokunmatik Kontrol Tuşları -->
+    <div class="mobile-touch-pad">
+        <button class="touch-btn" id="touchLeft" aria-label="Sola Git">◀ SOLA</button>
+        <button class="touch-btn" id="touchRight" aria-label="Sağa Git">SAĞA ▶</button>
+    </div>
+
+    <!-- Alt Kontrol Butonları (Canvas Dışında) -->
+    <div class="bottom-controls">
+        <div class="action-buttons">
+            <button class="btn-control" id="pauseToggleBtn">⏸ Duraklat</button>
+            <button class="btn-control" id="restartBtn">🔄 Yeniden Başlat</button>
+            <button class="btn-control" id="soundToggleBtn">🔊 Ses: Açık</button>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * NEON UZAY KOŞUCUSU - Çevrimdışı Tek Dosya HTML5 Oyunu
+ * Harici kütüphane veya ses dosyası gerektirmez.
+ */
+
+// --- 1. WEB AUDIO API SES SENTEZLEYİCİ (HARİCİ DOSYA YOK) ---
+class SoundFX {
+    constructor() {
+        this.ctx = null;
+        this.enabled = true;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (AudioContext) {
+                this.ctx = new AudioContext();
+            }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    toggle() {
+        this.enabled = !this.enabled;
+        return this.enabled;
+    }
+
+    playTone(freq, type, duration, vol = 0.15, slideFreq = null) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        try {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+            if (slideFreq) {
+                osc.frequency.exponentialRampToValueAtTime(slideFreq, this.ctx.currentTime + duration);
+            }
+
+            gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+
+            osc.start();
+            osc.stop(this.ctx.currentTime + duration);
+        } catch (e) {
+            // Ses hatası oyunu engellememeli
+        }
+    }
+
+    playStart() {
+        this.playTone(330, 'sine', 0.12, 0.15);
+        setTimeout(() => this.playTone(440, 'sine', 0.12, 0.15), 90);
+        setTimeout(() => this.playTone(660, 'triangle', 0.25, 0.18), 180);
+    }
+
+    playOrb() {
+        this.playTone(587.33, 'sine', 0.1, 0.14, 987.77);
+    }
+
+    playLevelUp() {
+        this.playTone(440, 'triangle', 0.12, 0.15);
+        setTimeout(() => this.playTone(554.37, 'triangle', 0.12, 0.15), 100);
+        setTimeout(() => this.playTone(659.25, 'triangle', 0.12, 0.15), 200);
+        setTimeout(() => this.playTone(880, 'sine', 0.3, 0.2), 300);
+    }
+
+    playCrash() {
+        this.playTone(160, 'sawtooth', 0.45, 0.25, 35);
+        this.playTone(110, 'square', 0.4, 0.2, 28);
+    }
+}
+
+// --- 2. OYUN DEĞİŞKENLERİ VE DOM ELEMANLARI ---
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const container = document.getElementById('canvasContainer');
+
+const scoreDisplay = document.getElementById('scoreDisplay');
+const highScoreDisplay = document.getElementById('highScoreDisplay');
+const levelDisplay = document.getElementById('levelDisplay');
+
+const startOverlay = document.getElementById('startOverlay');
+const pauseOverlay = document.getElementById('pauseOverlay');
+const gameOverOverlay = document.getElementById('gameOverOverlay');
+const finalStatsText = document.getElementById('finalStatsText');
+
+const startBtn = document.getElementById('startBtn');
+const resumeBtn = document.getElementById('resumeBtn');
+const restartOverlayBtn = document.getElementById('restartOverlayBtn');
+const pauseToggleBtn = document.getElementById('pauseToggleBtn');
+const restartBtn = document.getElementById('restartBtn');
+const soundToggleBtn = document.getElementById('soundToggleBtn');
+const touchLeft = document.getElementById('touchLeft');
+const touchRight = document.getElementById('touchRight');
+
+const sound = new SoundFX();
+
+// Yerel Depolama (localStorage) ile En Yüksek Skor
+const STORAGE_KEY = 'neon_uzay_kosucusu_highscore';
+let highScore = 0;
+try {
+    highScore = parseInt(localStorage.getItem(STORAGE_KEY)) || 0;
+} catch (e) {
+    highScore = 0;
+}
+highScoreDisplay.textContent = highScore;
+
+// Oyun Durumu
+let gameState = 'START'; // START, PLAYING, PAUSED, GAMEOVER
+let score = 0;
+let level = 1;
+let baseSpeed = 4.5;
+let currentSpeed = 4.5;
+let frameCount = 0;
+let animationId = null;
+
+// Kontrol Girdileri
+const keys = {
+    left: false,
+    right: false
+};
+
+// Oyuncu Gemisi
+const player = {
+    x: 0,
+    y: 0,
+    width: 36,
+    height: 44,
+    speed: 7.5,
+    tilt: 0,
+    trail: []
+};
+
+// Oyun Nesneleri Dizileri
+let stars = [];
+let obstacles = [];
+let orbs = [];
+let particles = [];
+
+// --- 3. TUVAL BOYUTLANDIRMA VE ARKA PLAN ---
+function resizeCanvas() {
+    const rect = container.getBoundingClientRect();
+    canvas.width = rect.width;
+    canvas.height = rect.height;
+
+    // Oyuncuyu alt orta kısma konumlandır
+    player.y = canvas.height - 75;
+    if (gameState === 'START' || player.x === 0) {
+        player.x = canvas.width / 2;
+    } else {
+        player.x = Math.max(player.width, Math.min(canvas.width - player.width, player.x));
+    }
+
+    initStars();
+}
+
+function initStars() {
+    stars = [];
+    const starCount = Math.floor((canvas.width * canvas.height) / 9000);
+    for (let i = 0; i < starCount; i++) {
+        stars.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            size: Math.random() * 2 + 0.5,
+            speedFactor: Math.random() * 0.6 + 0.2,
+            alpha: Math.random() * 0.8 + 0.2
+        });
+    }
+}
+
+// --- 4. OYUN KONTROL FONKSİYONLARI ---
+function resetGame() {
+    score = 0;
+    level = 1;
+    baseSpeed = 4.5;
+    currentSpeed = baseSpeed;
+    frameCount = 0;
+    obstacles = [];
+    orbs = [];
+    particles = [];
+    player.trail = [];
+    player.x = canvas.width / 2;
+    player.y = canvas.height - 75;
+    player.tilt = 0;
+
+    updateHUD();
+}
+
+function startGame() {
+    sound.init();
+    sound.playStart();
+    resetGame();
+    gameState = 'PLAYING';
+    startOverlay.classList.add('hidden');
+    pauseOverlay.classList.add('hidden');
+    gameOverOverlay.classList.add('hidden');
+    pauseToggleBtn.textContent = '⏸ Duraklat';
+}
+
+function togglePause() {
+    if (gameState === 'PLAYING') {
+        gameState = 'PAUSED';
+        pauseOverlay.classList.remove('hidden');
+        pauseToggleBtn.textContent = '▶ Devam Et';
+    } else if (gameState === 'PAUSED') {
+        gameState = 'PLAYING';
+        pauseOverlay.classList.add('hidden');
+        pauseToggleBtn.textContent = '⏸ Duraklat';
+    }
+}
+
+function triggerGameOver() {
+    gameState = 'GAMEOVER';
+    sound.playCrash();
+    createExplosion(player.x, player.y, '#38bdf8', 35);
+    createExplosion(player.x, player.y, '#f43f5e', 25);
+
+    const finalScore = Math.floor(score);
+    let isNewRecord = false;
+
+    if (finalScore > highScore) {
+        highScore = finalScore;
+        isNewRecord = true;
+        try {
+            localStorage.setItem(STORAGE_KEY, highScore.toString());
+        } catch (e) {}
+        highScoreDisplay.textContent = highScore;
+    }
+
+    finalStatsText.innerHTML = isNewRecord
+        ? `🎉 <strong>YENİ REKOR!</strong><br>Skorun: <strong>${finalScore}</strong> | Ulaşılan Seviye: <strong>${level}</strong>`
+        : `Skorun: <strong>${finalScore}</strong> | En Yüksek Skor: <strong>${highScore}</strong><br>Ulaşılan Seviye: <strong>${level}</strong>`;
+
+    gameOverOverlay.classList.remove('hidden');
+}
+
+function updateHUD() {
+    scoreDisplay.textContent = Math.floor(score);
+    levelDisplay.textContent = level;
+    highScoreDisplay.textContent = highScore;
+}
+
+// --- 5. NESNE OLUŞTURMA VE PARÇACIK EFEKTLERİ ---
+function spawnObstacle() {
+    const minWidth = 55;
+    const maxWidth = Math.min(180, canvas.width * 0.34);
+    const width = Math.random() * (maxWidth - minWidth) + minWidth;
+    const height = 22;
+    const x = Math.random() * (canvas.width - width);
+
+    // Seviye arttıkça yatay hareket eden engeller eklenir
+    const isMoving = level >= 2 && Math.random() < Math.min(0.5, level * 0.1);
+    const vx = isMoving ? (Math.random() < 0.5 ? -1 : 1) * (1.5 + level * 0.3) : 0;
+
+    obstacles.push({
+        x: x,
+        y: -height - 10,
+        width: width,
+        height: height,
+        vx: vx,
+        color: isMoving ? '#f59e0b' : '#f43f5e'
+    });
+}
+
+function spawnOrb() {
+    const radius = 11;
+    const x = Math.random() * (canvas.width - radius * 4) + radius * 2;
+    orbs.push({
+        x: x,
+        y: -25,
+        radius: radius,
+        pulse: 0
+    });
+}
+
+function createExplosion(x, y, color, count = 15) {
+    for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 5 + 1.5;
+        particles.push({
+            x: x,
+            y: y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            life: 1.0,
+            decay: Math.random() * 0.03 + 0.02,
+            size: Math.random() * 4 + 2,
+            color: color
+        });
+    }
+}
+
+// --- 6. GÜNCELLEME DÖNGÜSÜ (FİZİK VE ÇARPIŞMA) ---
+function update() {
+    // Yıldız arka planı her zaman hafifçe akar
+    stars.forEach(star => {
+        const speedMult = gameState === 'PLAYING' ? currentSpeed : 1.2;
+        star.y += star.speedFactor * speedMult;
+        if (star.y > canvas.height) {
+            star.y = 0;
+            star.x = Math.random() * canvas.width;
+        }
+    });
+
+    // Parçacık efektlerini güncelle
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= p.decay;
+        if (p.life <= 0) {
+            particles.splice(i, 1);
+        }
+    }
+
+    if (gameState !== 'PLAYING') return;
+
+    frameCount++;
+
+    // Skor ve Zorluk Artışı
+    score += 0.15 * (1 + (level - 1) * 0.2);
+    const newLevel = Math.floor(score / 150) + 1;
+    if (newLevel > level) {
+        level = newLevel;
+        sound.playLevelUp();
+        createExplosion(player.x, player.y, '#34d399', 20);
+    }
+    currentSpeed = baseSpeed + (level - 1) * 0.75;
+    updateHUD();
+
+    // Oyuncu Hareketi
+    let moveDir = 0;
+    if (keys.left) moveDir -= 1;
+    if (keys.right) moveDir += 1;
+
+    const responsiveSpeed = Math.max(6.5, canvas.width * 0.011);
+    player.x += moveDir * responsiveSpeed;
+    player.tilt += (moveDir * 0.28 - player.tilt) * 0.2;
+
+    // Ekran Sınırları
+    const margin = player.width / 2 + 6;
+    if (player.x < margin) player.x = margin;
+    if (player.x > canvas.width - margin) player.x = canvas.width - margin;
+
+    // Gemi Motor İzi
+    player.trail.push({ x: player.x, y: player.y + 18, alpha: 0.8 });
+    if (player.trail.length > 14) player.trail.shift();
+    player.trail.forEach(t => {
+        t.y += currentSpeed * 0.6;
+        t.alpha -= 0.055;
+    });
+
+    // Engel Oluşturma Sıklığı (Zorluğa göre artar)
+    const spawnInterval = Math.max(24, Math.floor(62 - level * 4));
+    if (frameCount % spawnInterval === 0) {
+        spawnObstacle();
+    }
+
+    // Enerji Küresi Oluşturma
+    if (frameCount % 85 === 0) {
+        spawnOrb();
+    }
+
+    // Engelleri Güncelle ve Çarpışma Kontrolü
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+        const obs = obstacles[i];
+        obs.y += currentSpeed;
+        obs.x += obs.vx;
+
+        if (obs.x <= 0 || obs.x + obs.width >= canvas.width) {
+            obs.vx *= -1;
+        }
+
+        // Gemi üçgenine uygun adil çarpışma kutusu (Hitbox)
+        const hitPadding = 7;
+        const pLeft = player.x - player.width / 2 + hitPadding;
+        const pRight = player.x + player.width / 2 - hitPadding;
+        const pTop = player.y - player.height / 2 + hitPadding;
+        const pBottom = player.y + player.height / 2 - hitPadding;
+
+        if (
+            pRight > obs.x &&
+            pLeft < obs.x + obs.width &&
+            pBottom > obs.y &&
+            pTop < obs.y + obs.height
+        ) {
+            triggerGameOver();
+            return;
+        }
+
+        if (obs.y > canvas.height + 40) {
+            obstacles.splice(i, 1);
+        }
+    }
+
+    // Enerji Kürelerini Güncelle ve Toplama Kontrolü
+    for (let i = orbs.length - 1; i >= 0; i--) {
+        const orb = orbs[i];
+        orb.y += currentSpeed * 0.92;
+        orb.pulse += 0.12;
+
+        const dx = player.x - orb.x;
+        const dy = player.y - orb.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist < orb.radius + player.width * 0.55) {
+            score += 25;
+            sound.playOrb();
+            createExplosion(orb.x, orb.y, '#38bdf8', 14);
+            orbs.splice(i, 1);
+            updateHUD();
+            continue;
+        }
+
+        if (orb.y > canvas.height + 30) {
+            orbs.splice(i, 1);
+        }
+    }
+}
+
+// --- 7. ÇİZİM MOTORU (NEON EFEKTLER) ---
+function draw() {
+    // Arka Plan Temizleme
+    ctx.fillStyle = '#03050c';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Hafif Neon Izgara Çizgileri
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.05)';
+    ctx.lineWidth = 1;
+    const gridSize = 45;
+    const offsetY = (frameCount * currentSpeed * 0.5) % gridSize;
+    for (let x = 0; x < canvas.width; x += gridSize) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, canvas.height);
+        ctx.stroke();
+    }
+    for (let y = offsetY; y < canvas.height; y += gridSize) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(canvas.width, y);
+        ctx.stroke();
+    }
+
+    // Yıldızlar
+    stars.forEach(star => {
+        ctx.fillStyle = `rgba(226, 232, 240, ${star.alpha})`;
+        ctx.beginPath();
+        ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    // Enerji Küreleri
+    orbs.forEach(orb => {
+        const glowRadius = orb.radius + Math.sin(orb.pulse) * 3;
+        ctx.save();
+        ctx.shadowBlur = 16;
+        ctx.shadowColor = '#38bdf8';
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(orb.x, orb.y, glowRadius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(orb.x, orb.y, orb.radius * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    });
+
+    // Engeller (Lazer Bariyerler)
+    obstacles.forEach(obs => {
+        ctx.save();
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = obs.color;
+        ctx.fillStyle = obs.color;
+
+        // Yuvarlatılmış dikdörtgen bariyer
+        const r = 6;
+        ctx.beginPath();
+        ctx.roundRect(obs.x, obs.y, obs.width, obs.height, r);
+        ctx.fill();
+
+        // İç parlak çekirdek çizgisi
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+        ctx.beginPath();
+        ctx.roundRect(obs.x + 6, obs.y + obs.height / 2 - 2, obs.width - 12, 4, 2);
+        ctx.fill();
+        ctx.restore();
+    });
+
+    // Oyuncu Uzay Gemisi (Oyun bitmediyse çiz)
+    if (gameState !== 'GAMEOVER') {
+        // Motor İzi
+        player.trail.forEach((t, idx) => {
+            if (t.alpha <= 0) return;
+            ctx.fillStyle = `rgba(56, 189, 248, ${t.alpha * 0.6})`;
+            ctx.beginPath();
+            ctx.arc(t.x, t.y, (idx / player.trail.length) * 8 + 2, 0, Math.PI * 2);
+            ctx.fill();
+        });
+
+        ctx.save();
+        ctx.translate(player.x, player.y);
+        ctx.rotate(player.tilt);
+
+        // Neon Parlama
+        ctx.shadowBlur = 18;
+        ctx.shadowColor = '#38bdf8';
+
+        // Gemi Gövdesi (Fütüristik Üçgen Jet)
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.5;
+
+        ctx.beginPath();
+        ctx.moveTo(0, -player.height / 2);
+        ctx.lineTo(player.width / 2, player.height / 2);
+        ctx.lineTo(0, player.height / 2 - 10);
+        ctx.lineTo(-player.width / 2, player.height / 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Kokpit Camı
+        ctx.fillStyle = '#e879f9';
+        ctx.beginPath();
+        ctx.moveTo(0, -player.height / 2 + 12);
+        ctx.lineTo(6, 4);
+        ctx.lineTo(-6, 4);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.restore();
+    }
+
+    // Patlama ve Kıvılcım Parçacıkları
+    particles.forEach(p => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    });
+}
+
+function gameLoop() {
+    update();
+    draw();
+    animationId = requestAnimationFrame(gameLoop);
+}
+
+// --- 8. OLAY DİNLEYİCİLERİ (KLAVYE, DOKUNMATİK, BUTONLAR) ---
+window.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        keys.left = true;
+    }
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        keys.right = true;
+    }
+    if (e.key === ' ' || e.key === 'p' || e.key === 'P') {
+        if (gameState === 'PLAYING' || gameState === 'PAUSED') {
+            e.preventDefault();
+            togglePause();
+        } else if (gameState === 'START' || gameState === 'GAMEOVER') {
+            e.preventDefault();
+            startGame();
+        }
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        keys.left = false;
+    }
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        keys.right = false;
+    }
+});
+
+// Mobil Alt Buton Dokunma Kontrolleri
+const bindTouchButton = (btn, dir) => {
+    const startMove = (e) => {
+        e.preventDefault();
+        keys[dir] = true;
+    };
+    const endMove = (e) => {
+        e.preventDefault();
+        keys[dir] = false;
+    };
+    btn.addEventListener('touchstart', startMove, { passive: false });
+    btn.addEventListener('touchend', endMove);
+    btn.addEventListener('touchcancel', endMove);
+    btn.addEventListener('mousedown', startMove);
+    btn.addEventListener('mouseup', endMove);
+    btn.addEventListener('mouseleave', endMove);
+};
+
+bindTouchButton(touchLeft, 'left');
+bindTouchButton(touchRight, 'right');
+
+// Tuval Üzerinde Doğrudan Dokunarak/Sürükleyerek Gemiyi Yönetme
+let isDragging = false;
+canvas.addEventListener('touchstart', (e) => {
+    if (gameState !== 'PLAYING') return;
+    isDragging = true;
+    const rect = canvas.getBoundingClientRect();
+    const touchX = e.touches[0].clientX - rect.left;
+    player.x = Math.max(player.width / 2, Math.min(canvas.width - player.width / 2, touchX));
+}, { passive: true });
+
+canvas.addEventListener('touchmove', (e) => {
+    if (!isDragging || gameState !== 'PLAYING') return;
+    const rect = canvas.getBoundingClientRect();
+    const touchX = e.touches[0].clientX - rect.left;
+    player.x = Math.max(player.width / 2, Math.min(canvas.width - player.width / 2, touchX));
+}, { passive: true });
+
+canvas.addEventListener('touchend', () => {
+    isDragging = false;
+});
+
+// Arayüz Butonları
+startBtn.addEventListener('click', startGame);
+resumeBtn.addEventListener('click', togglePause);
+restartOverlayBtn.addEventListener('click', startGame);
+pauseToggleBtn.addEventListener('click', togglePause);
+restartBtn.addEventListener('click', startGame);
+
+soundToggleBtn.addEventListener('click', () => {
+    const isSoundOn = sound.toggle();
+    soundToggleBtn.textContent = isSoundOn ? '🔊 Ses: Açık' : '🔇 Ses: Kapalı';
+});
+
+window.addEventListener('resize', resizeCanvas);
+
+// Başlatma
+window.onload = function () {
+    resizeCanvas();
+    gameLoop();
+};
+</script>
+</body>
+</html>
